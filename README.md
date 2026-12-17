@@ -83,7 +83,7 @@ The configured model ID is `gemini-3.5-flash-lite`. The current implementation u
 ## Current implementation boundaries
 
 - The project has no asset catalog or app icon yet. Add a valid AppIcon asset before distribution.
-- The camera manager currently configures the rear wide camera. Front/back switching, lens selection, optical zoom, and exposure controls are not implemented.
+- The camera manager configures the rear wide camera by default and supports front/back switching. Lens selection, optical zoom, tap-to-focus, and exposure controls are not implemented.
 - Composition overlays are rendered in SwiftUI. The project does not currently issue Vision framework detection requests.
 - Gemini returns composition coordinates. The Foundation Models path currently returns a generic central subject region, not a detected subject bounding box.
 - CoreMotion drives the level indicator. Device motion is not used to infer image composition.
