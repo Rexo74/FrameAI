@@ -28,7 +28,10 @@ final class VisionAnalyzer: ObservableObject {
     /// API keys for rotation (comma-separated in UserDefaults)
     private var apiKeys: [String] {
         let keysString = UserDefaults.standard.string(forKey: "geminiAPIKeys") ?? ""
-        return keysString.components(separatedBy: ",").map { .trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !.isEmpty }
+        return keysString
+            .components(separatedBy: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
     }
     
     private let geminiEndpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
@@ -194,7 +197,14 @@ final class VisionAnalyzer: ObservableObject {
         let request = buildGeminiRequest(base64Image: base64Image)
         let requestData = try JSONEncoder().encode(request)
         
-        var urlRequest = URLRequest(url: URL(string: "\(geminiEndpoint)?key=\(apiKey)")!)
+        guard var components = URLComponents(string: geminiEndpoint) else {
+            throw VisionAnalyzerError.invalidResponse
+        }
+        components.queryItems = [URLQueryItem(name: "key", value: apiKey)]
+        guard let requestURL = components.url else {
+            throw VisionAnalyzerError.invalidResponse
+        }
+        var urlRequest = URLRequest(url: requestURL)
         urlRequest.httpMethod = "POST"
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlRequest.httpBody = requestData
