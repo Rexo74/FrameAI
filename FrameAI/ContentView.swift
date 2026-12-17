@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 
 struct ContentView: View {
     @StateObject private var cameraManager = CameraManager()
