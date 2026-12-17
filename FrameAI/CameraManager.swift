@@ -45,11 +45,7 @@ class CameraManager: ObservableObject {
     checkAuthorizationStatus()
  }
  
- deinit {
- motionManager.stopDeviceMotionUpdates()
- stopSession()
- }
- 
+
  func checkAuthorizationStatus() {
  authorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
  
