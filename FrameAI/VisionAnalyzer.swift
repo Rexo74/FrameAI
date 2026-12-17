@@ -200,12 +200,12 @@ final class VisionAnalyzer: ObservableObject {
         guard var components = URLComponents(string: geminiEndpoint) else {
             throw VisionAnalyzerError.invalidResponse
         }
-        components.queryItems = [URLQueryItem(name: "key", value: apiKey)]
         guard let requestURL = components.url else {
             throw VisionAnalyzerError.invalidResponse
         }
         var urlRequest = URLRequest(url: requestURL)
         urlRequest.httpMethod = "POST"
+        urlRequest.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlRequest.httpBody = requestData
         urlRequest.timeoutInterval = 30
