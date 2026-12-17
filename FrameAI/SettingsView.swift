@@ -60,16 +60,23 @@ struct SettingsView: View {
                                 .foregroundStyle(.white.opacity(0.5))
                             
                             HStack {
-                                SecureField("YOUR_GEMINI_API_KEY", text: $apiKey)
-                                    .textFieldStyle(.roundedBorder)
-                                    .textContentType(.password)
-                                    .autocorrectionDisabled()
-                                    .textInputAutocapitalization(.never)
-                                
+                                Group {
+                                    if showKey {
+                                        TextField("YOUR_GEMINI_API_KEY", text: $apiKey)
+                                    } else {
+                                        SecureField("YOUR_GEMINI_API_KEY", text: $apiKey)
+                                    }
+                                }
+                                .textFieldStyle(.roundedBorder)
+                                .textContentType(.password)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+
                                 Button(action: { showKey.toggle() }) {
                                     Image(systemName: showKey ? "eye.slash" : "eye")
                                         .foregroundStyle(.white.opacity(0.6))
                                 }
+                                .accessibilityLabel(showKey ? "Hide API key" : "Show API key")
                             }
                             
                             if !apiKey.isEmpty {
@@ -88,7 +95,7 @@ struct SettingsView: View {
                                     if let result = testResult {
                                         Text(result)
                                             .font(.caption)
-                                            .foregroundStyle(result.contains("?") ? .green : .red)
+                                            .foregroundStyle(result.hasPrefix("✓") ? .green : .red)
                                     }
                                 }
                             }
@@ -196,10 +203,10 @@ struct SettingsView: View {
         isTesting = true; testResult = nil
         Task {
             do {
-                guard var components = URLComponents(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent") else {
+                guard let components = URLComponents(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"),
+                      let url = components.url else {
                     throw URLError(.badURL)
                 }
-                guard let url = components.url else { throw URLError(.badURL) }
                 var request = URLRequest(url: url)
                 request.httpMethod = "POST"
                 request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
@@ -210,14 +217,19 @@ struct SettingsView: View {
                 let (_, response) = try await URLSession.shared.data(for: request)
                 if let http = response as? HTTPURLResponse {
                     await MainActor.run {
-                        if 200...299 ~= http.statusCode { testResult = "? Valid key" }
-                        else if http.statusCode == 400 { testResult = "? Key format OK" }
-                        else { testResult = "? Error: \(http.statusCode)" }
+                        if 200...299 ~= http.statusCode {
+                            testResult = "✓ API key works"
+                        } else {
+                            testResult = "✕ Request failed (\(http.statusCode))"
+                        }
                         isTesting = false
                     }
                 }
             } catch {
-                await MainActor.run { testResult = "? Network error"; isTesting = false }
+                await MainActor.run {
+                    testResult = "✕ Network error"
+                    isTesting = false
+                }
             }
         }
     }
