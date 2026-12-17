@@ -132,3 +132,7 @@ xcode-project build-ipa --project FrameAI.xcodeproj --scheme FrameAI
 The structural audit checked the tracked file tree, Swift delimiter balance, escaped quotes, UTF-8 BOMs, duplicate top-level type declarations, force-cast/force-try/fatal-error patterns, duplicate PBX object definitions, target source membership, missing source membership, and the presence of asset, entitlement, and xcconfig files.
 
 This structural pass is not a Swift compiler run. The current execution environment does not include macOS, Xcode, AVFoundation, SwiftUI, Vision, CoreMotion, or the iOS SDK. Codemagic must perform the authoritative project parse, compile, archive, and signed export.
+
+## Simulated compiler pass
+
+A separate line-by-line repository inspection and simulated compiler report is available in [`SIMULATED_COMPILER_REPORT.md`](SIMULATED_COMPILER_REPORT.md). It records all 12 inspected Swift files, cross-file declaration tracing, PBX/source membership checks, API/actor-isolation uncertainties, and the exact macOS/device checks still pending. This is not a real `swiftc` or `xcodebuild` result.
