@@ -26,10 +26,12 @@ class CameraManager: ObservableObject {
     // Callback for when photo capture completes
     var onPhotoCaptured: ((UIImage?) -> Void)?
     
-    // Store latest pixel buffer for manual analysis
-    private var latestPixelBuffer: CVPixelBuffer?
-    private let pixelBufferLock = NSLock()
+    private let latestPixelBufferStore = LatestPixelBufferStore()
     private let frameAnalysisGate = FrameAnalysisGate()
+    private lazy var frameDelegate = CameraFrameDelegate(
+        pixelBufferStore: latestPixelBufferStore,
+        analysisGate: frameAnalysisGate
+    )
 
     private let sessionQueue = DispatchQueue(label: "com.frameai.camera.session", qos: .userInitiated)
     private let videoDataOutputQueue = DispatchQueue(label: "com.frameai.camera.videoDataOutput", qos: .userInitiated)
@@ -71,9 +73,11 @@ class CameraManager: ObservableObject {
     guard session == nil, !isSessionConfigurationInProgress else { return }
     isSessionConfigurationInProgress = true
 
-    sessionQueue.async { [weak self] in
-        guard let self else { return }
+    let sessionQueue = self.sessionQueue
+    let videoDataOutputQueue = self.videoDataOutputQueue
+    let frameDelegate = self.frameDelegate
 
+    sessionQueue.async { [weak self, videoDataOutputQueue, frameDelegate] in
         let captureSession = AVCaptureSession()
         captureSession.beginConfiguration()
         captureSession.sessionPreset = .photo
@@ -102,7 +106,7 @@ class CameraManager: ObservableObject {
         videoDataOutput.videoSettings = [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
         ]
-        videoDataOutput.setSampleBufferDelegate(self, queue: self.videoDataOutputQueue)
+        videoDataOutput.setSampleBufferDelegate(frameDelegate, queue: videoDataOutputQueue)
 
         if captureSession.canAddOutput(videoDataOutput) {
             captureSession.addOutput(videoDataOutput)
@@ -135,8 +139,8 @@ class CameraManager: ObservableObject {
  func startSession() {
     guard let captureSession = session else { return }
 
+    let sessionQueue = self.sessionQueue
     sessionQueue.async { [weak self, captureSession] in
-        guard let self else { return }
         if !captureSession.isRunning {
             captureSession.startRunning()
         }
@@ -154,8 +158,8 @@ class CameraManager: ObservableObject {
  func stopSession() {
     guard let captureSession = session else { return }
 
+    let sessionQueue = self.sessionQueue
     sessionQueue.async { [weak self, captureSession] in
-        guard let self else { return }
         if captureSession.isRunning {
             captureSession.stopRunning()
         }
@@ -171,9 +175,9 @@ class CameraManager: ObservableObject {
  func switchCamera() {
     guard let captureSession = session else { return }
 
+    let sessionQueue = self.sessionQueue
     sessionQueue.async { [weak self, captureSession] in
-        guard let self,
-              let currentInput = captureSession.inputs
+        guard let currentInput = captureSession.inputs
                 .compactMap({ $0 as? AVCaptureDeviceInput })
                 .first(where: { $0.device.hasMediaType(.video) })
         else {
@@ -254,9 +258,7 @@ class CameraManager: ObservableObject {
  
  /// Get the latest pixel buffer for manual analysis
  func getLatestPixelBuffer() -> CVPixelBuffer? {
- pixelBufferLock.lock()
- defer { pixelBufferLock.unlock() }
- return latestPixelBuffer
+    latestPixelBufferStore.latest()
  }
  
  // MARK: - Subject Locking
@@ -351,27 +353,6 @@ class CameraManager: ObservableObject {
  }
  }
  }
- }
-}
-
-// MARK: - AVCaptureVideoDataOutputSampleBufferDelegate
-
-extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
- nonisolated func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-    guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-
-    pixelBufferLock.lock()
-    latestPixelBuffer = pixelBuffer
-    pixelBufferLock.unlock()
-
-    guard frameAnalysisGate.shouldSchedule() else { return }
-
-    Task { @MainActor in
-        VisionAnalyzer.shared.analyzeIfNeeded(
-            pixelBuffer: pixelBuffer,
-            autoScanEnabled: true
-        )
-    }
  }
 }
 
@@ -475,5 +456,61 @@ private final class FrameAnalysisGate: @unchecked Sendable {
 
         lastScheduledNanoseconds = now
         return true
+    }
+}
+
+
+private final class LatestPixelBufferStore: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pixelBuffer: CVPixelBuffer?
+
+    func store(_ newPixelBuffer: CVPixelBuffer) {
+        lock.lock()
+        defer { lock.unlock() }
+        pixelBuffer = newPixelBuffer
+    }
+
+    func latest() -> CVPixelBuffer? {
+        lock.lock()
+        defer { lock.unlock() }
+        return pixelBuffer
+    }
+}
+
+private final class PixelBufferTransfer: @unchecked Sendable {
+    let pixelBuffer: CVPixelBuffer
+
+    init(_ pixelBuffer: CVPixelBuffer) {
+        self.pixelBuffer = pixelBuffer
+    }
+}
+
+private final class CameraFrameDelegate: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+    private let pixelBufferStore: LatestPixelBufferStore
+    private let analysisGate: FrameAnalysisGate
+
+    init(pixelBufferStore: LatestPixelBufferStore, analysisGate: FrameAnalysisGate) {
+        self.pixelBufferStore = pixelBufferStore
+        self.analysisGate = analysisGate
+        super.init()
+    }
+
+    func captureOutput(
+        _ output: AVCaptureOutput,
+        didOutput sampleBuffer: CMSampleBuffer,
+        from connection: AVCaptureConnection
+    ) {
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        pixelBufferStore.store(pixelBuffer)
+
+        guard analysisGate.shouldSchedule() else { return }
+
+        let transfer = PixelBufferTransfer(pixelBuffer)
+        Task { @MainActor in
+            VisionAnalyzer.shared.analyzeIfNeeded(
+                pixelBuffer: transfer.pixelBuffer,
+                autoScanEnabled: true
+            )
+        }
     }
 }
