@@ -25,15 +25,6 @@ final class VisionAnalyzer: ObservableObject {
         APIKeyStore.read()
     }
     
-    /// API keys for rotation (comma-separated in UserDefaults)
-    private var apiKeys: [String] {
-        let keysString = UserDefaults.standard.string(forKey: "geminiAPIKeys") ?? ""
-        return keysString
-            .components(separatedBy: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-    }
-    
     private let geminiEndpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     
     private var lastAutoScanTime: Date = .distantPast
@@ -41,8 +32,6 @@ final class VisionAnalyzer: ObservableObject {
         UserDefaults.standard.object(forKey: "scanInterval") as? Double ?? 2.5
     }
     private var analysisTask: Task<Void, Never>?
-    private var apiKeyRequests: [String] = []
-    private var currentKeyIndex = 0
     
     var isAppleAIAvailable: Bool {
         #if canImport(FoundationModels)
@@ -92,11 +81,11 @@ final class VisionAnalyzer: ObservableObject {
                     activeEngine = "Apple AI"
                 } catch {
                     // Fallback to Gemini on error
-                    result = try? await queryGemini(pixelBuffer: pixelBuffer, apiKeyIndex: 0)
+                    result = try? await queryGemini(pixelBuffer: pixelBuffer)
                     activeEngine = "Gemini"
                 }
             } else {
-                result = try? await queryGemini(pixelBuffer: pixelBuffer, apiKeyIndex: 0)
+                result = try? await queryGemini(pixelBuffer: pixelBuffer)
                 activeEngine = "Gemini"
             }
             
@@ -150,12 +139,12 @@ final class VisionAnalyzer: ObservableObject {
         throw VisionAnalyzerError.imageProcessingFailed
     }
     
-    private func queryGemini(pixelBuffer: CVPixelBuffer, apiKeyIndex: Int) async throws -> VisionAnalysisResult {
+    private func queryGemini(pixelBuffer: CVPixelBuffer) async throws -> VisionAnalysisResult {
         guard let jpegData = downscaleAndCompress(pixelBuffer: pixelBuffer) else {
             throw VisionAnalyzerError.imageProcessingFailed
         }
-        
-        return try await sendToGemini(jpegData: jpegData, apiKeyIndex: apiKeyIndex)
+
+        return try await sendToGemini(jpegData: jpegData)
     }
 
     private func downscaleAndCompress(pixelBuffer: CVPixelBuffer) -> Data? {
@@ -178,31 +167,16 @@ final class VisionAnalyzer: ObservableObject {
         return UIImage(cgImage: cgImage).jpegData(compressionQuality: 0.6)
     }
     
-    private func sendToGemini(jpegData: Data, apiKeyIndex: Int) async throws -> VisionAnalysisResult {
-        // Try rotating API keys on 429 errors
-        var keys = apiKeys.isEmpty ? [apiKey] : apiKeys
-        var lastError: Error?
-        
-        for (index, key) in keys.enumerated() {
-            if key.isEmpty { continue }
-            
-            do {
-                let result = try await sendToGeminiWithKey(jpegData: jpegData, apiKey: key)
-                return result
-            } catch VisionAnalyzerError.rateLimited {
-                // Rate limited, try next key
-                continue
-            } catch {
-                lastError = error
-            }
-        }
-        
-        // If we get here with an empty API key, throw appropriate error
-        if apiKey.isEmpty && apiKeys.isEmpty {
+    private func sendToGemini(jpegData: Data) async throws -> VisionAnalysisResult {
+        let configuredKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !configuredKey.isEmpty else {
             throw VisionAnalyzerError.apiKeyNotConfigured
         }
-        
-        throw lastError ?? VisionAnalyzerError.apiError(statusCode: -1, message: "Unknown error")
+
+        return try await sendToGeminiWithKey(
+            jpegData: jpegData,
+            apiKey: configuredKey
+        )
     }
     
     private func sendToGeminiWithKey(jpegData: Data, apiKey: String) async throws -> VisionAnalysisResult {
