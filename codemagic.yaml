@@ -1,0 +1,33 @@
+workflows:
+  frameai-ios:
+    name: FrameAI iOS Build
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: latest
+
+    scripts:
+      - name: Show Xcode version and available schemes
+        script: |
+          set -e
+          xcodebuild -version
+          xcodebuild -list -project "$CM_BUILD_DIR/FrameAI.xcodeproj"
+
+      - name: Build FrameAI for iPhone
+        script: |
+          set -o pipefail
+          mkdir -p /tmp/xcodebuild_logs
+          xcodebuild \
+            -project "$CM_BUILD_DIR/FrameAI.xcodeproj" \
+            -scheme "FrameAI" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/build/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee /tmp/xcodebuild_logs/build.log
+
+    artifacts:
+      - build/DerivedData/Build/Products/Release-iphoneos/*.app
+      - /tmp/xcodebuild_logs/*.log
