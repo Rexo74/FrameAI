@@ -40,8 +40,7 @@ class CameraManager: ObservableObject {
     private var currentAspectRatio: AspectRatio = .fourThree
  
  init() {
- checkAuthorizationStatus()
- startMotionUpdates()
+    checkAuthorizationStatus()
  }
  
  deinit {
@@ -145,6 +144,9 @@ class CameraManager: ObservableObject {
         let running = captureSession.isRunning
         Task { @MainActor [weak self] in
             self?.isSessionRunning = running
+            if running {
+                self?.startMotionUpdates()
+            }
         }
     }
  }
@@ -161,6 +163,7 @@ class CameraManager: ObservableObject {
         let running = captureSession.isRunning
         Task { @MainActor [weak self] in
             self?.isSessionRunning = running
+            self?.motionManager.stopDeviceMotionUpdates()
         }
     }
  }
@@ -291,7 +294,8 @@ class CameraManager: ObservableObject {
  // MARK: - CoreMotion
  
  private func startMotionUpdates() {
- guard motionManager.isDeviceMotionAvailable else { return }
+ guard motionManager.isDeviceMotionAvailable,
+       !motionManager.isDeviceMotionActive else { return }
  
  motionManager.deviceMotionUpdateInterval = 1.0 / 60.0 // 60 Hz
  motionManager.startDeviceMotionUpdates(to: .main) { [weak self] motion, error in
@@ -419,11 +423,20 @@ extension CameraManager: AVCapturePhotoCaptureDelegate {
  cropRect = CGRect(x: xOffset, y: 0, width: newWidth, height: image.size.height)
  }
  
- guard let cgImage = image.cgImage?.cropping(to: cropRect) else {
- return image
+ guard cropRect.width > 0,
+       cropRect.height > 0,
+       cropRect.maxX <= image.size.width,
+       cropRect.maxY <= image.size.height else {
+    return image
  }
- 
- return UIImage(cgImage: cgImage, scale: image.scale, orientation: image.imageOrientation)
+
+ let format = UIGraphicsImageRendererFormat()
+ format.scale = image.scale
+ format.opaque = false
+
+ return UIGraphicsImageRenderer(size: cropRect.size, format: format).image { context in
+    image.draw(at: CGPoint(x: -cropRect.minX, y: -cropRect.minY))
+ }
  }
 }
 
