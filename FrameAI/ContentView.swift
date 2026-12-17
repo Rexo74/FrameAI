@@ -3,6 +3,7 @@ import PhotosUI
 import UIKit
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var cameraManager = CameraManager()
     @StateObject private var visionAnalyzer = VisionAnalyzer.shared
     @State private var showSettingsAlert = false
@@ -60,6 +61,18 @@ struct ContentView: View {
             Button("Open Settings") { openSettings() }
         } message: {
             Text("Please enable camera access in Settings to use FrameAI's composition analysis features.")
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            switch newPhase {
+            case .active:
+                if cameraManager.authorizationStatus == .authorized {
+                    cameraManager.startSession()
+                }
+            case .inactive, .background:
+                cameraManager.stopSession()
+            @unknown default:
+                cameraManager.stopSession()
+            }
         }
     }
     
