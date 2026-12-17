@@ -3,6 +3,7 @@ import AVFoundation
 import SwiftUI
 import CoreMotion
 import Photos
+import UIKit
 
 @MainActor
 class CameraManager: ObservableObject {
@@ -11,7 +12,9 @@ class CameraManager: ObservableObject {
     @Published var isSessionRunning = false
     @Published var isLevel = false
     @Published var rollAngle: Double = 0.0
-    @Published var autoScanEnabled = false
+    @Published var autoScanEnabled = false {
+        didSet { frameAnalysisGate.setEnabled(autoScanEnabled) }
+    }
     @Published var lockedSubjectBox: NormalizedRect?
     @Published var isSubjectLocked = false
     @Published var lastCapturedPhoto: UIImage?
@@ -23,31 +26,26 @@ class CameraManager: ObservableObject {
     // Callback for when photo capture completes
     var onPhotoCaptured: ((UIImage?) -> Void)?
     
-    // Store latest pixel buffer for manual analysis
-    private var latestPixelBuffer: CVPixelBuffer?
-    private let pixelBufferLock = NSLock()
-    
+    private let latestPixelBufferStore = LatestPixelBufferStore()
+    private let frameAnalysisGate = FrameAnalysisGate()
+    private lazy var frameDelegate = CameraFrameDelegate(
+        pixelBufferStore: latestPixelBufferStore,
+        analysisGate: frameAnalysisGate
+    )
+
     private let sessionQueue = DispatchQueue(label: "com.frameai.camera.session", qos: .userInitiated)
- private let videoDataOutputQueue = DispatchQueue(label: "com.frameai.camera.videoDataOutput", qos: .userInitiated)
- private let photoOutputQueue = DispatchQueue(label: "com.frameai.camera.photoOutput", qos: .userInitiated)
- private let motionManager = CMMotionManager()
- 
- private var photoOutput: AVCapturePhotoOutput?
- private var currentAspectRatio: AspectRatio = .fourThree
- 
- // Vision Analyzer integration
- private let visionAnalyzer = VisionAnalyzer.shared
+    private let videoDataOutputQueue = DispatchQueue(label: "com.frameai.camera.videoDataOutput", qos: .userInitiated)
+    private let motionManager = CMMotionManager()
+
+    private var photoOutput: AVCapturePhotoOutput?
+    private var isSessionConfigurationInProgress = false
+    private var currentAspectRatio: AspectRatio = .fourThree
  
  init() {
- checkAuthorizationStatus()
- startMotionUpdates()
+    checkAuthorizationStatus()
  }
  
- deinit {
- motionManager.stopDeviceMotionUpdates()
- stopSession()
- }
- 
+
  func checkAuthorizationStatus() {
  authorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
  
@@ -68,89 +66,154 @@ class CameraManager: ObservableObject {
  }
  
  private func setupSession() {
- sessionQueue.async { [weak self] in
- guard let self = self else { return }
- 
- let session = AVCaptureSession()
- session.sessionPreset = .photo // High quality for capture
- 
- // Add back wide-angle camera input
- guard let videoDevice = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
- let videoInput = try? AVCaptureDeviceInput(device: videoDevice),
- session.canAddInput(videoInput) else {
- return
+    guard session == nil, !isSessionConfigurationInProgress else { return }
+    isSessionConfigurationInProgress = true
+
+    let sessionQueue = self.sessionQueue
+    let videoDataOutputQueue = self.videoDataOutputQueue
+    let frameDelegate = self.frameDelegate
+
+    sessionQueue.async { [weak self, videoDataOutputQueue, frameDelegate] in
+        let captureSession = AVCaptureSession()
+        captureSession.beginConfiguration()
+        captureSession.sessionPreset = .photo
+
+        guard
+            let videoDevice = AVCaptureDevice.default(
+                .builtInWideAngleCamera,
+                for: .video,
+                position: .back
+            ),
+            let videoInput = try? AVCaptureDeviceInput(device: videoDevice),
+            captureSession.canAddInput(videoInput)
+        else {
+            captureSession.commitConfiguration()
+            Task { @MainActor [weak self] in
+                self?.isSessionConfigurationInProgress = false
+                self?.permissionError = "Unable to configure the rear camera"
+            }
+            return
+        }
+
+        captureSession.addInput(videoInput)
+
+        let videoDataOutput = AVCaptureVideoDataOutput()
+        videoDataOutput.alwaysDiscardsLateVideoFrames = true
+        videoDataOutput.videoSettings = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+        ]
+        videoDataOutput.setSampleBufferDelegate(frameDelegate, queue: videoDataOutputQueue)
+
+        if captureSession.canAddOutput(videoDataOutput) {
+            captureSession.addOutput(videoDataOutput)
+            if let connection = videoDataOutput.connection(with: .video) {
+                connection.videoOrientation = .portrait
+            }
+        }
+
+        let newPhotoOutput = AVCapturePhotoOutput()
+        var configuredPhotoOutput: AVCapturePhotoOutput?
+        if captureSession.canAddOutput(newPhotoOutput) {
+            captureSession.addOutput(newPhotoOutput)
+            newPhotoOutput.isHighResolutionCaptureEnabled = true
+            newPhotoOutput.maxPhotoQualityPrioritization = .quality
+            configuredPhotoOutput = newPhotoOutput
+        }
+
+        captureSession.commitConfiguration()
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.session = captureSession
+            self.photoOutput = configuredPhotoOutput
+            self.isSessionConfigurationInProgress = false
+            self.startSession()
+        }
+    }
  }
- session.addInput(videoInput)
- 
- // Add video data output on dedicated background queue
- let videoDataOutput = AVCaptureVideoDataOutput()
- videoDataOutput.alwaysDiscardsLateVideoFrames = true
- videoDataOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
- videoDataOutput.setSampleBufferDelegate(self, queue: self.videoDataOutputQueue)
- 
- if session.canAddOutput(videoDataOutput) {
- session.addOutput(videoDataOutput)
- 
- // Configure connection for portrait orientation
- if let connection = videoDataOutput.connection(with: .video) {
- connection.videoOrientation = .portrait
- }
- }
- 
- // Add photo output for high-res capture
- let photoOutput = AVCapturePhotoOutput()
- photoOutput.isHighResolutionCaptureEnabled = true
- photoOutput.maxPhotoQualityPrioritization = .quality
- 
- if session.canAddOutput(photoOutput) {
- session.addOutput(photoOutput)
- self.photoOutput = photoOutput
- }
- 
- self.sessionQueue.async { [weak self] in
- guard let self = self else { return }
- self.session = session
- 
- Task { @MainActor in
- self.isSessionRunning = true
- }
- }
- 
- self.startSession()
- }
- }
- 
+
  func startSession() {
- sessionQueue.async { [weak self] in
- guard let self = self, let session = self.session else { return }
- 
- if !session.isRunning {
- session.startRunning()
- 
- Task { @MainActor in
- self.isSessionRunning = true
+    guard let captureSession = session else { return }
+
+    let sessionQueue = self.sessionQueue
+    sessionQueue.async { [weak self, captureSession] in
+        if !captureSession.isRunning {
+            captureSession.startRunning()
+        }
+
+        let running = captureSession.isRunning
+        Task { @MainActor [weak self] in
+            self?.isSessionRunning = running
+            if running {
+                self?.startMotionUpdates()
+            }
+        }
+    }
  }
- }
- }
- }
- 
+
  func stopSession() {
- sessionQueue.async { [weak self] in
- guard let self = self, let session = self.session else { return }
- 
- if session.isRunning {
- session.stopRunning()
- 
- Task { @MainActor in
- self.isSessionRunning = false
+    guard let captureSession = session else { return }
+
+    let sessionQueue = self.sessionQueue
+    sessionQueue.async { [weak self, captureSession] in
+        if captureSession.isRunning {
+            captureSession.stopRunning()
+        }
+
+        let running = captureSession.isRunning
+        Task { @MainActor [weak self] in
+            self?.isSessionRunning = running
+            self?.motionManager.stopDeviceMotionUpdates()
+        }
+    }
  }
- }
- }
- }
- 
+
  func switchCamera() {
- // Implementation for switching between front/back cameras
- // Would require reconfiguring the session on the sessionQueue
+    guard let captureSession = session else { return }
+
+    let sessionQueue = self.sessionQueue
+    sessionQueue.async { [weak self, captureSession] in
+        guard let currentInput = captureSession.inputs
+                .compactMap({ $0 as? AVCaptureDeviceInput })
+                .first(where: { $0.device.hasMediaType(.video) })
+        else {
+            return
+        }
+
+        let newPosition: AVCaptureDevice.Position =
+            currentInput.device.position == .back ? .front : .back
+
+        guard
+            let newDevice = AVCaptureDevice.default(
+                .builtInWideAngleCamera,
+                for: .video,
+                position: newPosition
+            ),
+            let newInput = try? AVCaptureDeviceInput(device: newDevice)
+        else {
+            Task { @MainActor [weak self] in
+                self?.permissionError = "Requested camera is unavailable"
+            }
+            return
+        }
+
+        captureSession.beginConfiguration()
+        captureSession.removeInput(currentInput)
+
+        guard captureSession.canAddInput(newInput) else {
+            if captureSession.canAddInput(currentInput) {
+                captureSession.addInput(currentInput)
+            }
+            captureSession.commitConfiguration()
+            Task { @MainActor [weak self] in
+                self?.permissionError = "Unable to switch camera"
+            }
+            return
+        }
+
+        captureSession.addInput(newInput)
+        captureSession.commitConfiguration()
+    }
  }
  
  // MARK: - Aspect Ratio
@@ -191,9 +254,7 @@ class CameraManager: ObservableObject {
  
  /// Get the latest pixel buffer for manual analysis
  func getLatestPixelBuffer() -> CVPixelBuffer? {
- pixelBufferLock.lock()
- defer { pixelBufferLock.unlock() }
- return latestPixelBuffer
+    latestPixelBufferStore.latest()
  }
  
  // MARK: - Subject Locking
@@ -231,10 +292,11 @@ class CameraManager: ObservableObject {
  // MARK: - CoreMotion
  
  private func startMotionUpdates() {
- guard motionManager.isDeviceMotionAvailable else { return }
+ guard motionManager.isDeviceMotionAvailable,
+       !motionManager.isDeviceMotionActive else { return }
  
  motionManager.deviceMotionUpdateInterval = 1.0 / 60.0 // 60 Hz
- motionManager.startDeviceMotionUpdates(to: .main) { [weak self] motion, error in
+ motionManager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
  guard let self = self, let motion = motion else { return }
  
  let roll = motion.attitude.roll * 180.0 / .pi
@@ -290,50 +352,40 @@ class CameraManager: ObservableObject {
  }
 }
 
-// MARK: - AVCaptureVideoDataOutputSampleBufferDelegate
-
-extension CameraManager: AVCaptureVideoDataOutputSampleBufferDelegate {
- nonisolated func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
- guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
- 
- // Store latest pixel buffer for manual analysis
- pixelBufferLock.lock()
- latestPixelBuffer = pixelBuffer
- pixelBufferLock.unlock()
- 
- // Forward to VisionAnalyzer for auto-scan (throttled) or manual analysis
- Task { @MainActor in
- VisionAnalyzer.shared.analyzeIfNeeded(pixelBuffer: pixelBuffer, autoScanEnabled: self.autoScanEnabled)
- }
- }
-}
-
 // MARK: - AVCapturePhotoCaptureDelegate
 
 extension CameraManager: AVCapturePhotoCaptureDelegate {
  nonisolated func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
- Task { @MainActor in
- self.isCapturingPhoto = false
- 
- if let error = error {
- self.permissionError = error.localizedDescription
- self.onPhotoCaptured?(nil)
- DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.permissionError = nil }
- return
- }
- 
- guard let imageData = photo.fileDataRepresentation(),
- let image = UIImage(data: imageData) else {
- self.permissionError = "Failed to process photo"
- self.onPhotoCaptured?(nil)
- DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.permissionError = nil }
- return
- }
- 
- let finalImage = self.cropImageToAspectRatio(image, ratio: self.currentAspectRatio)
- 
- self.savePhotoToLibrary(finalImage)
- }
+    let imageData = photo.fileDataRepresentation()
+    let errorMessage = error?.localizedDescription
+
+    Task { @MainActor in
+        self.isCapturingPhoto = false
+
+        if let errorMessage {
+            self.permissionError = errorMessage
+            self.onPhotoCaptured?(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                self.permissionError = nil
+            }
+            return
+        }
+
+        guard let imageData, let image = UIImage(data: imageData) else {
+            self.permissionError = "Failed to process photo"
+            self.onPhotoCaptured?(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                self.permissionError = nil
+            }
+            return
+        }
+
+        let finalImage = self.cropImageToAspectRatio(
+            image,
+            ratio: self.currentAspectRatio
+        )
+        self.savePhotoToLibrary(finalImage)
+    }
  }
  
  private func cropImageToAspectRatio(_ image: UIImage, ratio: AspectRatio) -> UIImage {
@@ -356,11 +408,20 @@ extension CameraManager: AVCapturePhotoCaptureDelegate {
  cropRect = CGRect(x: xOffset, y: 0, width: newWidth, height: image.size.height)
  }
  
- guard let cgImage = image.cgImage?.cropping(to: cropRect) else {
- return image
+ guard cropRect.width > 0,
+       cropRect.height > 0,
+       cropRect.maxX <= image.size.width,
+       cropRect.maxY <= image.size.height else {
+    return image
  }
- 
- return UIImage(cgImage: cgImage, scale: image.scale, orientation: image.imageOrientation)
+
+ let format = UIGraphicsImageRendererFormat()
+ format.scale = image.scale
+ format.opaque = false
+
+ return UIGraphicsImageRenderer(size: cropRect.size, format: format).image { _ in
+    image.draw(at: CGPoint(x: -cropRect.minX, y: -cropRect.minY))
+ }
  }
 }
 
@@ -371,4 +432,89 @@ extension NormalizedRect {
  return point.x >= x && point.x <= x + width &&
  point.y >= y && point.y <= y + height
  }
+}
+
+private final class FrameAnalysisGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var enabled = false
+    private var lastScheduledNanoseconds: UInt64 = 0
+
+    func setEnabled(_ value: Bool) {
+        lock.lock()
+        defer { lock.unlock() }
+        enabled = value
+        if !value {
+            lastScheduledNanoseconds = 0
+        }
+    }
+
+    func shouldSchedule() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+
+        guard enabled else { return false }
+
+        let now = DispatchTime.now().uptimeNanoseconds
+        let minimumInterval: UInt64 = 500_000_000
+        guard now - lastScheduledNanoseconds >= minimumInterval else { return false }
+
+        lastScheduledNanoseconds = now
+        return true
+    }
+}
+
+
+private final class LatestPixelBufferStore: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pixelBuffer: CVPixelBuffer?
+
+    func store(_ newPixelBuffer: CVPixelBuffer) {
+        lock.lock()
+        defer { lock.unlock() }
+        pixelBuffer = newPixelBuffer
+    }
+
+    func latest() -> CVPixelBuffer? {
+        lock.lock()
+        defer { lock.unlock() }
+        return pixelBuffer
+    }
+}
+
+private final class PixelBufferTransfer: @unchecked Sendable {
+    let pixelBuffer: CVPixelBuffer
+
+    init(_ pixelBuffer: CVPixelBuffer) {
+        self.pixelBuffer = pixelBuffer
+    }
+}
+
+private final class CameraFrameDelegate: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+    private let pixelBufferStore: LatestPixelBufferStore
+    private let analysisGate: FrameAnalysisGate
+
+    init(pixelBufferStore: LatestPixelBufferStore, analysisGate: FrameAnalysisGate) {
+        self.pixelBufferStore = pixelBufferStore
+        self.analysisGate = analysisGate
+        super.init()
+    }
+
+    func captureOutput(
+        _ output: AVCaptureOutput,
+        didOutput sampleBuffer: CMSampleBuffer,
+        from connection: AVCaptureConnection
+    ) {
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        pixelBufferStore.store(pixelBuffer)
+
+        guard analysisGate.shouldSchedule() else { return }
+
+        let transfer = PixelBufferTransfer(pixelBuffer)
+        Task { @MainActor in
+            VisionAnalyzer.shared.analyzeIfNeeded(
+                pixelBuffer: transfer.pixelBuffer,
+                autoScanEnabled: true
+            )
+        }
+    }
 }

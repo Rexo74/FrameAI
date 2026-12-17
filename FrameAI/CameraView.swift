@@ -87,6 +87,15 @@ struct CameraView: View {
                             LevelIndicator(isLevel: cameraManager.isLevel)
                             if visionAnalyzer.isOffline { OfflineBadge() }
                             if cameraManager.autoScanEnabled { AutoScanBadge() }
+
+                            Button(action: { cameraManager.switchCamera() }) {
+                                Image(systemName: "camera.rotate")
+                                    .font(.system(size: 18, weight: .medium))
+                                    .foregroundStyle(.white)
+                                    .padding(10)
+                                    .background(Circle().fill(.ultraThinMaterial))
+                            }
+                            .accessibilityLabel("Switch camera")
                         }
                         .padding(.trailing, 16).padding(.top, 50)
                     }

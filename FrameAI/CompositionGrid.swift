@@ -5,37 +5,37 @@ import UIKit
 // MARK: - Composition Grid Mode Enum
 
 enum CompositionGridMode: String, CaseIterable, Identifiable {
-    case ruleOfThirds = \"ruleOfThirds\"
-    case goldenSpiral = \"goldenSpiral\"
-    case centerSymmetry = \"centerSymmetry\"
-    case off = \"off\"
+    case ruleOfThirds = "ruleOfThirds"
+    case goldenSpiral = "goldenSpiral"
+    case centerSymmetry = "centerSymmetry"
+    case off = "off"
     
     var id: String { rawValue }
     
     var displayName: String {
         switch self {
-        case .ruleOfThirds: return \"Rule of Thirds\"
-        case .goldenSpiral: return \"Golden Spiral\"
-        case .centerSymmetry: return \"Center Symmetry\"
-        case .off: return \"Off\"
+        case .ruleOfThirds: return "Rule of Thirds"
+        case .goldenSpiral: return "Golden Spiral"
+        case .centerSymmetry: return "Center Symmetry"
+        case .off: return "Off"
         }
     }
     
     var shortName: String {
         switch self {
-        case .ruleOfThirds: return \"THIRDS\"
-        case .goldenSpiral: return \"SPIRAL\"
-        case .centerSymmetry: return \"CENTER\"
-        case .off: return \"OFF\"
+        case .ruleOfThirds: return "THIRDS"
+        case .goldenSpiral: return "SPIRAL"
+        case .centerSymmetry: return "CENTER"
+        case .off: return "OFF"
         }
     }
     
     var icon: String {
         switch self {
-        case .ruleOfThirds: return \"grid\"
-        case .goldenSpiral: return \"spiral\"
-        case .centerSymmetry: return \"target\"
-        case .off: return \"xmark\"
+        case .ruleOfThirds: return "grid"
+        case .goldenSpiral: return "spiral"
+        case .centerSymmetry: return "target"
+        case .off: return "xmark"
         }
     }
 }
@@ -336,14 +336,14 @@ struct PermissionView: View {
                 
                 // Text content
                 VStack(spacing: 12) {
-                    Text(authorizationStatus == .denied ? \"Camera Access Denied\" : \"Camera Access Required\")
+                    Text(authorizationStatus == .denied ? "Camera Access Denied" : "Camera Access Required")
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                     
                     Text(authorizationStatus == .denied
-                        ? \"FrameAI needs camera access to analyze photo composition. Please enable it in Settings.\"
-                        : \"FrameAI needs camera access to analyze photo composition in real time.\")
+                        ? "FrameAI needs camera access to analyze photo composition. Please enable it in Settings."
+                        : "FrameAI needs camera access to analyze photo composition in real time.")
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(.white.opacity(0.7))
                         .multilineTextAlignment(.center)
@@ -365,7 +365,7 @@ struct PermissionView: View {
                             HStack(spacing: 10) {
                                 Image(systemName: "camera.fill")
                                     .font(.system(size: 18, weight: .semibold))
-                                Text(\"Grant Camera Access\")
+                                Text("Grant Camera Access")
                                     .font(.system(size: 17, weight: .semibold))
                             }
                             .foregroundStyle(.black)
@@ -397,7 +397,7 @@ struct PermissionView: View {
                             HStack(spacing: 10) {
                                 Image(systemName: "gearshape.fill")
                                     .font(.system(size: 18, weight: .semibold))
-                                Text(\"Open Settings\")
+                                Text("Open Settings")
                                     .font(.system(size: 17, weight: .semibold))
                             }
                             .foregroundStyle(.white)
@@ -423,7 +423,7 @@ struct PermissionView: View {
                             generator.impactOccurred()
                             onCheckAgain()
                         }) {
-                            Text(\"Check Again\")
+                            Text("Check Again")
                                 .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.6))
                         }
@@ -435,14 +435,14 @@ struct PermissionView: View {
                 
                 // Feature preview
                 VStack(spacing: 8) {
-                    Text(\"Features you'll unlock:\")
+                    Text("Features you'll unlock:")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.5))
                     
                     HStack(spacing: 20) {
-                        FeatureBadge(icon: \"grid\", text: \"Composition Grids\")
-                        FeatureBadge(icon: \"level\", text: \"Horizon Level\")
-                        FeatureBadge(icon: \"sparkles\", text: \"AI Guidance\")
+                        FeatureBadge(icon: "grid", text: "Composition Grids")
+                        FeatureBadge(icon: "level", text: "Horizon Level")
+                        FeatureBadge(icon: "sparkles", text: "AI Guidance")
                     }
                 }
                 .padding(.top, 20)

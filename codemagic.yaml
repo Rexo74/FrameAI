@@ -1,6 +1,6 @@
 workflows:
   frameai-ios:
-    name: FrameAI iOS Build
+    name: FrameAI iOS Unsigned Build
     max_build_duration: 120
     instance_type: mac_mini_m2
 
@@ -8,16 +8,23 @@ workflows:
       xcode: latest
 
     scripts:
-      - name: Show Xcode version and available schemes
+      - name: Validate project and plist
         script: |
-          set -e
-          xcodebuild -version
-          xcodebuild -list -project "$CM_BUILD_DIR/FrameAI.xcodeproj"
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          mkdir -p "$CM_BUILD_DIR/build/ci-logs"
 
-      - name: Build FrameAI for iPhone
+          xcodebuild -version 2>&1 | tee "$CM_BUILD_DIR/build/ci-logs/xcode-version.log"
+          xcodebuild -list -project "$CM_BUILD_DIR/FrameAI.xcodeproj" 2>&1 | tee "$CM_BUILD_DIR/build/ci-logs/xcodebuild-list.log"
+          plutil -lint "$CM_BUILD_DIR/FrameAI.xcodeproj/project.pbxproj"
+          plutil -lint "$CM_BUILD_DIR/Info.plist"
+          xmllint --noout "$CM_BUILD_DIR/FrameAI.xcodeproj/xcshareddata/xcschemes/FrameAI.xcscheme"
+
+      - name: Build unsigned iPhone app
         script: |
-          set -o pipefail
-          mkdir -p /tmp/xcodebuild_logs
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+
           xcodebuild \
             -project "$CM_BUILD_DIR/FrameAI.xcodeproj" \
             -scheme "FrameAI" \
@@ -26,8 +33,58 @@ workflows:
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$CM_BUILD_DIR/build/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
-            build 2>&1 | tee /tmp/xcodebuild_logs/build.log
+            build 2>&1 | tee "$CM_BUILD_DIR/build/ci-logs/xcodebuild-build.log"
+
+          APP_PATH="$CM_BUILD_DIR/build/DerivedData/Build/Products/Release-iphoneos/FrameAI.app"
+          test -d "$APP_PATH"
+          plutil -lint "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist" | grep -Fx 'com.frameai.FrameAI'
 
     artifacts:
-      - build/DerivedData/Build/Products/Release-iphoneos/*.app
-      - /tmp/xcodebuild_logs/*.log
+      - build/DerivedData/Build/Products/Release-iphoneos/FrameAI.app
+      - build/ci-logs/*.log
+
+  frameai-ios-development-ipa:
+    name: FrameAI Signed Development IPA
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: development
+        bundle_identifier: com.frameai.FrameAI
+
+    scripts:
+      - name: Validate project and shared scheme
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          mkdir -p "$CM_BUILD_DIR/build/ci-logs"
+          xcodebuild -version 2>&1 | tee "$CM_BUILD_DIR/build/ci-logs/xcode-version.log"
+          xcodebuild -list -project "$CM_BUILD_DIR/FrameAI.xcodeproj" 2>&1 | tee "$CM_BUILD_DIR/build/ci-logs/xcodebuild-list.log"
+          plutil -lint "$CM_BUILD_DIR/FrameAI.xcodeproj/project.pbxproj"
+          plutil -lint "$CM_BUILD_DIR/Info.plist"
+          xmllint --noout "$CM_BUILD_DIR/FrameAI.xcodeproj/xcshareddata/xcschemes/FrameAI.xcscheme"
+
+      - name: Apply development provisioning profile
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          xcode-project use-profiles --project "$CM_BUILD_DIR/FrameAI.xcodeproj"
+
+      - name: Archive and export signed IPA
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          xcode-project build-ipa \
+            --project "$CM_BUILD_DIR/FrameAI.xcodeproj" \
+            --scheme "FrameAI" \
+            --archive-flags="-destination 'generic/platform=iOS'" \
+            2>&1 | tee "$CM_BUILD_DIR/build/ci-logs/xcode-project-build-ipa.log"
+
+          test -n "$(find "$CM_BUILD_DIR/build/ios/ipa" -maxdepth 1 -name '*.ipa' -print -quit)"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ci-logs/*.log

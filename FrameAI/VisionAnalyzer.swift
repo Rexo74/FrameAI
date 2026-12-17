@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import AVFoundation
 import CoreImage
 import UIKit
@@ -22,16 +22,7 @@ final class VisionAnalyzer: ObservableObject {
     @Published var isOffline = false
     
     private var apiKey: String {
-        UserDefaults.standard.string(forKey: "geminiAPIKey") ?? ""
-    }
-    
-    /// API keys for rotation (comma-separated in UserDefaults)
-    private var apiKeys: [String] {
-        let keysString = UserDefaults.standard.string(forKey: "geminiAPIKeys") ?? ""
-        return keysString
-            .components(separatedBy: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        APIKeyStore.read()
     }
     
     private let geminiEndpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
@@ -41,8 +32,6 @@ final class VisionAnalyzer: ObservableObject {
         UserDefaults.standard.object(forKey: "scanInterval") as? Double ?? 2.5
     }
     private var analysisTask: Task<Void, Never>?
-    private var apiKeyRequests: [String] = []
-    private var currentKeyIndex = 0
     
     var isAppleAIAvailable: Bool {
         #if canImport(FoundationModels)
@@ -62,13 +51,12 @@ final class VisionAnalyzer: ObservableObject {
     // MARK: - Public API
     
     func analyzeIfNeeded(pixelBuffer: CVPixelBuffer, autoScanEnabled: Bool) {
+        guard autoScanEnabled else { return }
+
         let now = Date()
-        
-        if autoScanEnabled {
-            guard now.timeIntervalSince(lastAutoScanTime) >= autoScanInterval else { return }
-            lastAutoScanTime = now
-        }
-        
+        guard now.timeIntervalSince(lastAutoScanTime) >= autoScanInterval else { return }
+        lastAutoScanTime = now
+
         analyzeFrame(pixelBuffer: pixelBuffer)
     }
     
@@ -93,11 +81,11 @@ final class VisionAnalyzer: ObservableObject {
                     activeEngine = "Apple AI"
                 } catch {
                     // Fallback to Gemini on error
-                    result = try? await queryGemini(pixelBuffer: pixelBuffer, apiKeyIndex: 0)
+                    result = try? await queryGemini(pixelBuffer: pixelBuffer)
                     activeEngine = "Gemini"
                 }
             } else {
-                result = try? await queryGemini(pixelBuffer: pixelBuffer, apiKeyIndex: 0)
+                result = try? await queryGemini(pixelBuffer: pixelBuffer)
                 activeEngine = "Gemini"
             }
             
@@ -118,16 +106,32 @@ final class VisionAnalyzer: ObservableObject {
         #if canImport(FoundationModels)
         if #available(iOS 27, *) {
             let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-            let attachment = Attachment(ciImage, orientation: .right)
-            let session = LanguageModelSession(instructions: "You are a minimalist photography director. Evaluate the camera frame for Rule of Thirds, Golden Spiral, Center Symmetry, and horizon alignment. Return isWellComposed, a tip under 8 words, and confidence (0.0-1.0).")
-            
-            let response = try await session.respond(to: "Analyze composition", attachments: [attachment], generating: CompositionFeedback.self)
-            
+            let context = CIContext(options: [.useSoftwareRenderer: false])
+
+            guard let cgImage = context.createCGImage(ciImage, from: ciImage.extent) else {
+                throw VisionAnalyzerError.imageProcessingFailed
+            }
+
+            let attachment = Attachment(cgImage, orientation: .right)
+            let session = LanguageModelSession(instructions: """
+                You are a concise photography composition coach. Evaluate the supplied camera frame.
+                Return whether the composition looks balanced, one actionable tip under eight words,
+                and a confidence score from zero to one.
+                """)
+
+            let response = try await session.respond(generating: CompositionFeedback.self) {
+                "Evaluate the composition of this camera frame."
+                attachment
+            }
+
+            let confidence = min(max(response.content.confidence, 0.0), 1.0)
+            let score = Int((confidence * 100).rounded())
+
             return VisionAnalysisResult(
-                subjectBox: NormalizedRect(x: 0.5, y: 0.5, width: 0.2, height: 0.2),
-                targetBox: NormalizedRect(x: 0.5, y: 0.5, width: 0.2, height: 0.2),
+                subjectBox: NormalizedRect(x: 0.4, y: 0.35, width: 0.2, height: 0.25),
+                targetBox: NormalizedRect(x: 0.4, y: 0.35, width: 0.2, height: 0.25),
                 guidance: response.content.tip,
-                compositionScore: Int(response.content.confidence * 100),
+                compositionScore: score,
                 isAligned: response.content.isWellComposed
             )
         }
@@ -135,59 +139,44 @@ final class VisionAnalyzer: ObservableObject {
         throw VisionAnalyzerError.imageProcessingFailed
     }
     
-    private func queryGemini(pixelBuffer: CVPixelBuffer, apiKeyIndex: Int) async throws -> VisionAnalysisResult {
+    private func queryGemini(pixelBuffer: CVPixelBuffer) async throws -> VisionAnalysisResult {
         guard let jpegData = downscaleAndCompress(pixelBuffer: pixelBuffer) else {
             throw VisionAnalyzerError.imageProcessingFailed
         }
-        
-        return try await sendToGemini(jpegData: jpegData, apiKeyIndex: apiKeyIndex)
+
+        return try await sendToGemini(jpegData: jpegData)
     }
 
     private func downscaleAndCompress(pixelBuffer: CVPixelBuffer) -> Data? {
         let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
         let context = CIContext(options: [.useSoftwareRenderer: false])
-        
-        let width = CGFloat(CVPixelBufferGetWidth(pixelBuffer))
-        let height = CGFloat(CVPixelBufferGetHeight(pixelBuffer))
+        let extent = ciImage.extent
+
+        guard extent.width > 0, extent.height > 0 else { return nil }
+
         let maxDimension: CGFloat = 512
-        let scale = min(maxDimension / width, maxDimension / height, 1.0)
-        
-        let scaledWidth = width * scale
-        let scaledHeight = height * scale
-        
-        guard let cgImage = context.createCGImage(ciImage, from: CGRect(x: 0, y: 0, width: scaledWidth, height: scaledHeight)) else {
+        let scale = min(maxDimension / extent.width, maxDimension / extent.height, 1.0)
+        let scaledImage = ciImage.transformed(
+            by: CGAffineTransform(scaleX: scale, y: scale)
+        )
+
+        guard let cgImage = context.createCGImage(scaledImage, from: scaledImage.extent) else {
             return nil
         }
-        
-        let uiImage = UIImage(cgImage: cgImage)
-        return uiImage.jpegData(compressionQuality: 0.6)
+
+        return UIImage(cgImage: cgImage).jpegData(compressionQuality: 0.6)
     }
     
-    private func sendToGemini(jpegData: Data, apiKeyIndex: Int) async throws -> VisionAnalysisResult {
-        // Try rotating API keys on 429 errors
-        var keys = apiKeys.isEmpty ? [apiKey] : apiKeys
-        var lastError: Error?
-        
-        for (index, key) in keys.enumerated() {
-            if key.isEmpty { continue }
-            
-            do {
-                let result = try await sendToGeminiWithKey(jpegData: jpegData, apiKey: key)
-                return result
-            } catch VisionAnalyzerError.rateLimited {
-                // Rate limited, try next key
-                continue
-            } catch {
-                lastError = error
-            }
-        }
-        
-        // If we get here with an empty API key, throw appropriate error
-        if apiKey.isEmpty && apiKeys.isEmpty {
+    private func sendToGemini(jpegData: Data) async throws -> VisionAnalysisResult {
+        let configuredKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !configuredKey.isEmpty else {
             throw VisionAnalyzerError.apiKeyNotConfigured
         }
-        
-        throw lastError ?? VisionAnalyzerError.apiError(statusCode: -1, message: "Unknown error")
+
+        return try await sendToGeminiWithKey(
+            jpegData: jpegData,
+            apiKey: configuredKey
+        )
     }
     
     private func sendToGeminiWithKey(jpegData: Data, apiKey: String) async throws -> VisionAnalysisResult {
@@ -197,7 +186,7 @@ final class VisionAnalyzer: ObservableObject {
         let request = buildGeminiRequest(base64Image: base64Image)
         let requestData = try JSONEncoder().encode(request)
         
-        guard var components = URLComponents(string: geminiEndpoint) else {
+        guard let components = URLComponents(string: geminiEndpoint) else {
             throw VisionAnalyzerError.invalidResponse
         }
         guard let requestURL = components.url else {
