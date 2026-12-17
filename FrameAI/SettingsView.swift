@@ -199,10 +199,10 @@ struct SettingsView: View {
                 guard var components = URLComponents(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent") else {
                     throw URLError(.badURL)
                 }
-                components.queryItems = [URLQueryItem(name: "key", value: apiKey)]
                 guard let url = components.url else { throw URLError(.badURL) }
                 var request = URLRequest(url: url)
                 request.httpMethod = "POST"
+                request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 request.httpBody = try JSONEncoder().encode(["contents": [["parts": [["text": "test"]]]]])
                 request.timeoutInterval = 10
