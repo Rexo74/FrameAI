@@ -260,8 +260,8 @@ class CameraManager: ObservableObject {
  // MARK: - Photo Library
  
  private func savePhotoToLibrary(_ image: UIImage) {
- PHPhotoLibrary.requestAuthorization { [weak self] status in
- guard status == .authorized || status == .limited else {
+ PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] status in
+ guard status == .authorized else {
  Task { @MainActor in
  self?.permissionError = "Photo Library access denied"
  self?.onPhotoCaptured?(nil)
