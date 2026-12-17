@@ -1,31 +1,17 @@
-﻿import SwiftUI
+import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
 
-// MARK: - Composition Feedback Model
+@available(iOS 27.0, *)
+@Generable
+struct CompositionFeedback {
+    @Guide(description: "Whether the photo is well composed")
+    var isWellComposed: Bool
 
-struct CompositionFeedback: Codable, Sendable {
-    let isWellComposed: Bool
-    let tip: String
-    let confidence: Double
-}
+    @Guide(description: "A short actionable photography tip")
+    var tip: String
 
-#if canImport(FoundationModels) && canImport(Darwin)
-@available(iOS 27, *)
-extension CompositionFeedback: @Generable {
-    struct Schema: Codable, Sendable {
-        @Guide(description: "Where the main subject currently appears in the frame")
-        let subjectBox: NormalizedRect
-        
-        @Guide(description: "The ideal position for best aesthetic composition")
-        let targetBox: NormalizedRect
-        
-        @Guide(description: "A concise 3-5 word actionable photography tip")
-        let guidance: String
-        
-        @Guide(description: "Composition quality score from 0 to 100", minimum: 0, maximum: 100)
-        let compositionScore: Int
-        
-        @Guide(description: "True if the subject is well-aligned with the target position")
-        let isAligned: Bool
-    }
+    @Guide(description: "Confidence score between zero and one")
+    var confidence: Double
 }
 #endif
