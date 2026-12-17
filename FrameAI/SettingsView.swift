@@ -1,5 +1,8 @@
 import SwiftUI
-import PhotosUI
+import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
 // MARK: - Settings View
 
@@ -31,8 +34,8 @@ struct SettingsView: View {
                             Text("Engine Status")
                                 .foregroundStyle(.white.opacity(0.7))
                             Spacer()
-                            Text(SystemLanguageModel.default.isAvailable ? "Ready" : "Unavailable")
-                                .foregroundStyle(SystemLanguageModel.default.isAvailable ? .green : .red)
+                            Text(appleAIStatus.text)
+                                .foregroundStyle(appleAIStatus.color)
                         }
                         .font(.caption)
                         #endif
@@ -178,11 +181,26 @@ struct SettingsView: View {
         .preferredColorScheme(.dark)
     }
     
+    private var appleAIStatus: (text: String, color: Color) {
+        #if canImport(FoundationModels)
+        if #available(iOS 27.0, *) {
+            return SystemLanguageModel.default.isAvailable
+                ? ("Ready", .green)
+                : ("Unavailable", .red)
+        }
+        #endif
+        return ("Requires iOS 27", .secondary)
+    }
+
     private func testAPIKey() {
         isTesting = true; testResult = nil
         Task {
             do {
-                let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=\(apiKey)")!
+                guard var components = URLComponents(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent") else {
+                    throw URLError(.badURL)
+                }
+                components.queryItems = [URLQueryItem(name: "key", value: apiKey)]
+                guard let url = components.url else { throw URLError(.badURL) }
                 var request = URLRequest(url: url)
                 request.httpMethod = "POST"
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
