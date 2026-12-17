@@ -1,4 +1,4 @@
-﻿import SwiftUI
+import SwiftUI
 import AVFoundation
 
 // MARK: - UIViewRepresentable for AVCaptureVideoPreviewLayer
@@ -26,13 +26,13 @@ class PreviewView: UIView {
         AVCaptureVideoPreviewLayer.self
     }
     
-    var videoPreviewLayer: AVCaptureVideoPreviewLayer {
-        layer as! AVCaptureVideoPreviewLayer
+    var videoPreviewLayer: AVCaptureVideoPreviewLayer? {
+        layer as? AVCaptureVideoPreviewLayer
     }
-    
+
     var session: AVCaptureSession? {
-        get { videoPreviewLayer.session }
-        set { videoPreviewLayer.session = newValue }
+        get { videoPreviewLayer?.session }
+        set { videoPreviewLayer?.session = newValue }
     }
     
     private var currentAspectRatio: AspectRatio = .fourThree
@@ -46,6 +46,7 @@ class PreviewView: UIView {
     }
     
     private func updateCropTransform() {
+        guard let previewLayer = videoPreviewLayer else { return }
         let targetAspect = currentAspectRatio.dimensions.width / currentAspectRatio.dimensions.height
         let bounds = self.bounds
         let boundsAspect = bounds.width / bounds.height
@@ -53,22 +54,22 @@ class PreviewView: UIView {
         // Calculate the scale and transform to show the correct aspect ratio
         if abs(targetAspect - boundsAspect) < 0.01 {
             // Already correct aspect, reset transform
-            videoPreviewLayer.transform = CATransform3DIdentity
-            videoPreviewLayer.masksToBounds = false
+            previewLayer.transform = CATransform3DIdentity
+            previewLayer.masksToBounds = false
         } else if targetAspect > boundsAspect {
             // Target is wider than bounds (e.g., 16:9 on portrait)
             // We need to crop the top and bottom
             let scale = boundsAspect / targetAspect
             let transform = CATransform3DMakeScale(1.0, 1.0 / scale, 1.0)
-            videoPreviewLayer.transform = transform
-            videoPreviewLayer.masksToBounds = true
+            previewLayer.transform = transform
+            previewLayer.masksToBounds = true
         } else {
             // Target is taller than bounds (e.g., 4:3 on portrait)
             // We need to crop the left and right
             let scale = targetAspect / boundsAspect
             let transform = CATransform3DMakeScale(1.0 / scale, 1.0, 1.0)
-            videoPreviewLayer.transform = transform
-            videoPreviewLayer.masksToBounds = true
+            previewLayer.transform = transform
+            previewLayer.masksToBounds = true
         }
     }
     
