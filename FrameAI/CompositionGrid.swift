@@ -1,4 +1,6 @@
 import SwiftUI
+import AVFoundation
+import UIKit
 
 // MARK: - Composition Grid Mode Enum
 
