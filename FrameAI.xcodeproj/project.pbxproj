@@ -15,8 +15,8 @@
 		B8B8B8B8B8B8B8B8B8B8B8BB /* FramingHUDView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8BA /* FramingHUDView.swift */; };
 		B8B8B8B8B8B8B8B8B8B8B8BD /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8BC /* SettingsView.swift */; };
 		B8B8B8B8B8B8B8B8B8B8B8BF /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8BE /* Info.plist */; };
-		B8B8B8B8B8B8B8B8B8B8B8C0 /* CameraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8C0 /* CameraView.swift */; };
-		B8B8B8B8B8B8B8B8B8B8B8C1 /* CompositionGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8C1 /* CompositionGrid.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAAA0 /* CameraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8C0 /* CameraView.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAAA1 /* CompositionGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8C1 /* CompositionGrid.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -65,11 +65,11 @@
 			isa = PBXGroup;
 			children = (
 				B8B8B8B8B8B8B8B8B8B8B8AF /* FrameAI */,
-				B8B8B8B8B8B8B8B8B8B8B8C3 /* Products */,
+				AAAAAAAAAAAAAAAAAAAAAAA2 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		B8B8B8B8B8B8B8B8B8B8B8C3 /* Products */ = {
+		AAAAAAAAAAAAAAAAAAAAAAA2 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				B8B8B8B8B8B8B8B8B8B8B8C2 /* FrameAI.app */,
@@ -152,8 +152,8 @@
 				B8B8B8B8B8B8B8B8B8B8B8B9 /* VisionAnalyzer.swift in Sources */,
 				B8B8B8B8B8B8B8B8B8B8B8BB /* FramingHUDView.swift in Sources */,
 				B8B8B8B8B8B8B8B8B8B8B8BD /* SettingsView.swift in Sources */,
-				B8B8B8B8B8B8B8B8B8B8B8C0 /* CameraView.swift in Sources */,
-				B8B8B8B8B8B8B8B8B8B8B8C1 /* CompositionGrid.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAAA0 /* CameraView.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAAA1 /* CompositionGrid.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -336,7 +336,7 @@
 			);
 			defaultConfigurationName = Release;
 		};
-		B8B8B8B8B8B8C9 /* Build configuration list for PBXProject "FrameAI" */ = {
+		B8B8B8B8B8B8B8B8B8B8B8C9 /* Build configuration list for PBXProject "FrameAI" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				B8B8B8B8B8B8B8B8B8B8B8CA /* Debug */,
