@@ -14,9 +14,12 @@
 		B8B8B8B8B8B8B8B8B8B8B8B9 /* VisionAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8B8 /* VisionAnalyzer.swift */; };
 		B8B8B8B8B8B8B8B8B8B8B8BB /* FramingHUDView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8BA /* FramingHUDView.swift */; };
 		B8B8B8B8B8B8B8B8B8B8B8BD /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8BC /* SettingsView.swift */; };
-		B8B8B8B8B8B8B8B8B8B8B8BF /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8BE /* Info.plist */; };
 		AAAAAAAAAAAAAAAAAAAAAAA0 /* CameraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8C0 /* CameraView.swift */; };
 		AAAAAAAAAAAAAAAAAAAAAAA1 /* CompositionGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8B8B8B8B8B8B8B8B8B8B8C1 /* CompositionGrid.swift */; };
+
+		C0DE00000000000000000001 /* CompositionFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000004 /* CompositionFeedback.swift */; };
+		C0DE00000000000000000002 /* VisionAnalysisResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000005 /* VisionAnalysisResult.swift */; };
+		C0DE00000000000000000003 /* NormalizedRect.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000006 /* NormalizedRect.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -27,10 +30,13 @@
 		B8B8B8B8B8B8B8B8B8B8B8B8 /* VisionAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionAnalyzer.swift; sourceTree = "<group>"; };
 		B8B8B8B8B8B8B8B8B8B8B8BA /* FramingHUDView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramingHUDView.swift; sourceTree = "<group>"; };
 		B8B8B8B8B8B8B8B8B8B8B8BC /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
-		B8B8B8B8B8B8B8B8B8B8B8BE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B8B8B8B8B8B8B8B8B8B8B8C0 /* CameraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraView.swift; sourceTree = "<group>"; };
 		B8B8B8B8B8B8B8B8B8B8B8C1 /* CompositionGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompositionGrid.swift; sourceTree = "<group>"; };
 		B8B8B8B8B8B8B8B8B8B8B8C2 /* FrameAI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FrameAI.app; sourceTree = BUILT_PRODUCTS_DIR; };
+
+		C0DE00000000000000000004 /* CompositionFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompositionFeedback.swift; sourceTree = "<group>"; };
+		C0DE00000000000000000005 /* VisionAnalysisResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionAnalysisResult.swift; sourceTree = "<group>"; };
+		C0DE00000000000000000006 /* NormalizedRect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NormalizedRect.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -54,9 +60,11 @@
 				B8B8B8B8B8B8B8B8B8B8B8B8 /* VisionAnalyzer.swift */,
 				B8B8B8B8B8B8B8B8B8B8B8BA /* FramingHUDView.swift */,
 				B8B8B8B8B8B8B8B8B8B8B8BC /* SettingsView.swift */,
-				B8B8B8B8B8B8B8B8B8B8B8BE /* Info.plist */,
 				B8B8B8B8B8B8B8B8B8B8B8C0 /* CameraView.swift */,
 				B8B8B8B8B8B8B8B8B8B8B8C1 /* CompositionGrid.swift */,
+				C0DE00000000000000000004 /* CompositionFeedback.swift */,
+				C0DE00000000000000000005 /* VisionAnalysisResult.swift */,
+				C0DE00000000000000000006 /* NormalizedRect.swift */,
 			);
 			path = FrameAI;
 			sourceTree = "<group>";
@@ -134,7 +142,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B8B8B8B8B8B8B8B8B8B8B8BF /* Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -154,6 +161,9 @@
 				B8B8B8B8B8B8B8B8B8B8B8BD /* SettingsView.swift in Sources */,
 				AAAAAAAAAAAAAAAAAAAAAAA0 /* CameraView.swift in Sources */,
 				AAAAAAAAAAAAAAAAAAAAAAA1 /* CompositionGrid.swift in Sources */,
+				C0DE00000000000000000001 /* CompositionFeedback.swift in Sources */,
+				C0DE00000000000000000002 /* VisionAnalysisResult.swift in Sources */,
+				C0DE00000000000000000003 /* NormalizedRect.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -288,7 +298,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = FrameAI/Info.plist;
+				INFOPLIST_FILE = Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"",
 					"@executable_path/Frameworks",
@@ -312,7 +322,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = FrameAI/Info.plist;
+				INFOPLIST_FILE = Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"",
 					"@executable_path/Frameworks",
