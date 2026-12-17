@@ -22,7 +22,7 @@ final class VisionAnalyzer: ObservableObject {
     @Published var isOffline = false
     
     private var apiKey: String {
-        UserDefaults.standard.string(forKey: "geminiAPIKey") ?? ""
+        APIKeyStore.read()
     }
     
     /// API keys for rotation (comma-separated in UserDefaults)
