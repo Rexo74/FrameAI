@@ -2,7 +2,7 @@
 
 // MARK: - Vision Analysis Result
 
-struct VisionAnalysisResult: Codable, Sendable {
+struct VisionAnalysisResult: Codable, Sendable, Equatable {
     let subjectBox: NormalizedRect
     let targetBox: NormalizedRect
     let guidance: String
