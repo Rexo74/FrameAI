@@ -41,7 +41,8 @@ The original `xcodebuild -list` property-list failure is an OpenStep project-fil
 - Added guards against duplicate session configuration.
 - Implemented front/back wide-camera switching and added a camera-switch control in the HUD.
 - Added a thread-safe frame-analysis gate. The sample-buffer delegate stores the latest frame and schedules analysis only while auto-scan is enabled, with a dispatch interval cap.
-- Tied CoreMotion updates to the camera-session lifecycle.
+- Tied CoreMotion updates to the camera-session lifecycle and camera start/stop to SwiftUI scene-phase changes.
+- Removed the actor-isolated cleanup call from the camera manager deinitializer.
 - Replaced the photo-crop path with a renderer crop in UIImage point coordinates, preserving UIImage scale and orientation.
 
 ### API-key handling
