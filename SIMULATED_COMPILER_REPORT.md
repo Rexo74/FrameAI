@@ -130,6 +130,7 @@ Keychain protects the locally stored key. It does not make a client-side API key
 - Latest pixel-buffer access is protected by a lock.
 - Front/back wide-camera switching is implemented.
 - CoreMotion updates start with the running session and stop with it.
+- The root view stops capture when the app becomes inactive/background and restarts it when the app returns active.
 - Photo data is extracted in the delegate before the main-actor hop.
 - Image crop bounds are checked before rendering.
 - Preview-layer access uses optional casting rather than a force cast.
@@ -137,7 +138,7 @@ Keychain protects the locally stored key. It does not make a client-side API key
 ### Remaining runtime risks
 
 - `CameraFrameDelegate`, `PixelBufferTransfer`, and the pixel-buffer store use `@unchecked Sendable`. This is a deliberate manual concurrency assertion. Runtime stress testing is required to validate the buffer lifetime and cross-actor transfer assumptions.
-- `CameraManager.deinit` invokes actor-isolated cleanup. Confirm the diagnostic behavior with the project's Swift 5 mode and the exact compiler. If the team later switches to Swift 6 language mode, revisit teardown isolation explicitly.
+- Camera teardown is tied to SwiftUI scene-phase changes. The manager no longer calls an actor-isolated method from `deinit`. Session setup can still race a rapid background transition, so test permission prompts and app backgrounding during initial camera setup.
 - Camera setup failure, permission changes while the app is backgrounded, repeated start/stop, and camera switching during capture need device tests.
 - The video data output connection is set to portrait. Landscape orientation needs device verification.
 - Only front/back wide cameras are selected. Per-lens selection, zoom, tap-to-focus, and exposure controls are not implemented.
