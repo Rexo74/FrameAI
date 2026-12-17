@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(Security)
+import Security
+#endif
 import Foundation
 #if canImport(FoundationModels)
 import FoundationModels
@@ -8,7 +11,7 @@ import FoundationModels
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("geminiAPIKey") private var apiKey: String = ""
+    @State private var apiKey: String = APIKeyStore.read()
     @AppStorage("preferAppleAI") private var preferAppleAI: Bool = true
     @AppStorage("hapticsEnabled") private var hapticsEnabled: Bool = true
     @AppStorage("soundEnabled") private var soundEnabled: Bool = true
@@ -186,6 +189,9 @@ struct SettingsView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onChange(of: apiKey) { _, newValue in
+            APIKeyStore.save(newValue)
+        }
     }
     
     private var appleAIStatus: (text: String, color: Color) {
@@ -276,3 +282,69 @@ enum AspectRatio: String, CaseIterable, Identifiable {
         }
     }
 }
+
+
+enum APIKeyStore {
+    private static let service = Bundle.main.bundleIdentifier ?? "com.frameai.FrameAI"
+    private static let account = "gemini-api-key"
+
+    static func read() -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+
+        if status == errSecSuccess,
+           let data = result as? Data,
+           let value = String(data: data, encoding: .utf8) {
+            return value
+        }
+
+        let legacyValue = UserDefaults.standard.string(forKey: "geminiAPIKey") ?? ""
+        if !legacyValue.isEmpty {
+            if save(legacyValue) {
+                UserDefaults.standard.removeObject(forKey: "geminiAPIKey")
+            }
+            return legacyValue
+        }
+
+        return ""
+    }
+
+    @discardableResult
+    static func save(_ value: String) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+
+        if value.isEmpty {
+            let status = SecItemDelete(query as CFDictionary)
+            return status == errSecSuccess || status == errSecItemNotFound
+        }
+
+        guard let data = value.data(using: .utf8) else { return false }
+
+        let attributes: [String: Any] = [
+            kSecValueData as String: data
+        ]
+        let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+
+        if updateStatus == errSecItemNotFound {
+            var newItem = query
+            newItem[kSecValueData as String] = data
+            newItem[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            return SecItemAdd(newItem as CFDictionary, nil) == errSecSuccess
+        }
+
+        return updateStatus == errSecSuccess
+    }
+}
+
