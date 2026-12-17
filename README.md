@@ -76,7 +76,7 @@ Codemagic's managed iOS signing workflow uses uploaded signing identities or App
 
 Enter your Gemini API key in the app's Settings screen. The app sends the key in the `x-goog-api-key` request header. It does not store a key in the source tree or build settings.
 
-Current implementation stores the entered key in `UserDefaults`. This is acceptable only as a prototype convenience. Move the value to Keychain before distributing the app to other people. Never paste a real key into source files, commit history, build arguments, or CI logs.
+The app stores the entered key in the iOS Keychain. Existing values from the earlier `UserDefaults` setting migrate to Keychain on first read. Never paste a real key into source files, commit history, build arguments, or CI logs.
 
 The configured model ID is `gemini-3.5-flash-lite`. The current implementation uses the GenerateContent REST endpoint.
 
