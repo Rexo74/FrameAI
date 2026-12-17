@@ -21,17 +21,23 @@ struct CameraView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                CameraPreviewView(session: cameraManager.session!, aspectRatio: aspectRatio)
+                Group {
+                    if let session = cameraManager.session {
+                        CameraPreviewView(session: session, aspectRatio: aspectRatio)
+                    } else {
+                        Color.black
+                    }
+                }
                     .ignoresSafeArea()
                 
                 // Viewfinder framing lock glow
-                if visionAnalyzer.lastResult?.isWellComposed == true {
+                if visionAnalyzer.lastResult?.isAligned == true {
                     RoundedRectangle(cornerRadius: 24)
                         .stroke(Color.green, lineWidth: 4)
                         .shadow(color: Color.green.opacity(0.6), radius: 12)
                         .padding(4)
                         .transition(.opacity.combined(with: .scale))
-                        .animation(.easeInOut(duration: 0.5), value: visionAnalyzer.lastResult?.isWellComposed)
+                        .animation(.easeInOut(duration: 0.5), value: visionAnalyzer.lastResult?.isAligned)
                 }
                 
                 if gridMode != .off {
@@ -206,7 +212,7 @@ struct CameraControlDeck: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .onChange(of: visionAnalyzerResult?.isWellComposed) { _, newValue in
+        .onChange(of: visionAnalyzerResult?.isAligned) { _, newValue in
             let isWellComposed = newValue ?? false
             if isWellComposed && !lastIsWellComposed {
                 // Trigger single haptic on transition false -> true
