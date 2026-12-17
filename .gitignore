@@ -1,0 +1,14 @@
+﻿# Xcode & Swift
+build/
+DerivedData/
+*.moved-aside
+*.xccheckout
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcshareddata/IDEPreferences.plist
+.build/
+Pods/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
