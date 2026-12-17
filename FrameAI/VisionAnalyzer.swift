@@ -186,7 +186,7 @@ final class VisionAnalyzer: ObservableObject {
         let request = buildGeminiRequest(base64Image: base64Image)
         let requestData = try JSONEncoder().encode(request)
         
-        guard var components = URLComponents(string: geminiEndpoint) else {
+        guard let components = URLComponents(string: geminiEndpoint) else {
             throw VisionAnalyzerError.invalidResponse
         }
         guard let requestURL = components.url else {
