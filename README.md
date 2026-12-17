@@ -66,11 +66,13 @@ The Codemagic workflow runs the same project listing and unsigned build checks. 
 
 ## Device installation and signing
 
-The standard Codemagic workflow disables code signing. Its `.app` artifact is useful for build verification, but it is not installable on a physical iPhone.
+The `frameai-ios` Codemagic workflow disables code signing. Its `.app` artifact is for build verification and is not installable on a physical iPhone.
 
-An installable development IPA requires a matching Apple development certificate, provisioning profile, bundle identifier, and registered device. The project bundle identifier is `com.frameai.FrameAI`. The team ID is intentionally unset in the repository. Do not commit certificates, private keys, provisioning profiles, or App Store Connect API private keys.
+The optional `frameai-ios-development-ipa` workflow archives and exports a signed development IPA. Before selecting it in Codemagic, add an Apple Development certificate and a development provisioning profile for `com.frameai.FrameAI` to the team's Code signing identities. The profile must include the iPhone's registered device identifier. The workflow runs `xcode-project use-profiles` before `xcode-project build-ipa`.
 
-Codemagic's managed iOS signing workflow uses uploaded signing identities or Apple Developer Portal integration. Its documented automatic signing setup requires Apple Developer Program membership and signing files that match the bundle identifier. A free Personal Team created through Xcode is a different signing path and is not configured by this unsigned workflow.
+Codemagic's managed signing setup requires Apple Developer Program membership and matching signing files. A free Personal Team created through Xcode is a different signing path and is not configured by these Codemagic workflows. Personal Team signing is performed through Xcode on a Mac and is not an unsigned-cloud-build feature. The project team ID remains unset so no personal or organization team is hardcoded.
+
+Do not commit certificates, private keys, provisioning profiles, or App Store Connect API private keys.
 
 ## Gemini configuration
 
