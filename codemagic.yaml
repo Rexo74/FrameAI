@@ -16,7 +16,9 @@ workflows:
 
           xcodebuild -version 2>&1 | tee "$CM_BUILD_DIR/build/ci-logs/xcode-version.log"
           xcodebuild -list -project "$CM_BUILD_DIR/FrameAI.xcodeproj" 2>&1 | tee "$CM_BUILD_DIR/build/ci-logs/xcodebuild-list.log"
+          plutil -lint "$CM_BUILD_DIR/FrameAI.xcodeproj/project.pbxproj"
           plutil -lint "$CM_BUILD_DIR/Info.plist"
+          xmllint --noout "$CM_BUILD_DIR/FrameAI.xcodeproj/xcshareddata/xcschemes/FrameAI.xcscheme"
 
       - name: Build unsigned iPhone app
         script: |
