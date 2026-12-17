@@ -300,7 +300,7 @@ class CameraManager: ObservableObject {
        !motionManager.isDeviceMotionActive else { return }
  
  motionManager.deviceMotionUpdateInterval = 1.0 / 60.0 // 60 Hz
- motionManager.startDeviceMotionUpdates(to: .main) { [weak self] motion, error in
+ motionManager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
  guard let self = self, let motion = motion else { return }
  
  let roll = motion.attitude.roll * 180.0 / .pi
@@ -360,28 +360,36 @@ class CameraManager: ObservableObject {
 
 extension CameraManager: AVCapturePhotoCaptureDelegate {
  nonisolated func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
- Task { @MainActor in
- self.isCapturingPhoto = false
- 
- if let error = error {
- self.permissionError = error.localizedDescription
- self.onPhotoCaptured?(nil)
- DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.permissionError = nil }
- return
- }
- 
- guard let imageData = photo.fileDataRepresentation(),
- let image = UIImage(data: imageData) else {
- self.permissionError = "Failed to process photo"
- self.onPhotoCaptured?(nil)
- DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.permissionError = nil }
- return
- }
- 
- let finalImage = self.cropImageToAspectRatio(image, ratio: self.currentAspectRatio)
- 
- self.savePhotoToLibrary(finalImage)
- }
+    let imageData = photo.fileDataRepresentation()
+    let errorMessage = error?.localizedDescription
+
+    Task { @MainActor in
+        self.isCapturingPhoto = false
+
+        if let errorMessage {
+            self.permissionError = errorMessage
+            self.onPhotoCaptured?(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                self.permissionError = nil
+            }
+            return
+        }
+
+        guard let imageData, let image = UIImage(data: imageData) else {
+            self.permissionError = "Failed to process photo"
+            self.onPhotoCaptured?(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                self.permissionError = nil
+            }
+            return
+        }
+
+        let finalImage = self.cropImageToAspectRatio(
+            image,
+            ratio: self.currentAspectRatio
+        )
+        self.savePhotoToLibrary(finalImage)
+    }
  }
  
  private func cropImageToAspectRatio(_ image: UIImage, ratio: AspectRatio) -> UIImage {
@@ -415,7 +423,7 @@ extension CameraManager: AVCapturePhotoCaptureDelegate {
  format.scale = image.scale
  format.opaque = false
 
- return UIGraphicsImageRenderer(size: cropRect.size, format: format).image { context in
+ return UIGraphicsImageRenderer(size: cropRect.size, format: format).image { _ in
     image.draw(at: CGPoint(x: -cropRect.minX, y: -cropRect.minY))
  }
  }
