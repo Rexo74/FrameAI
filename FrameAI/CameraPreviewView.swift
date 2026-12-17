@@ -10,7 +10,7 @@ struct CameraPreviewView: UIViewRepresentable {
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
         view.session = session
-        view.videoPreviewLayer.videoGravity = .resizeAspectFill
+        view.videoPreviewLayer?.videoGravity = .resizeAspectFill
         view.setAspectRatio(aspectRatio)
         return view
     }
